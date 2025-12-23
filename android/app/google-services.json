@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "343138815478",
+    "project_id": "orbit-app-bd-25",
+    "storage_bucket": "orbit-app-bd-25.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:343138815478:android:a8c5d07b81c9dc9eea8bd7",
+        "android_client_info": {
+          "package_name": "com.orbit.orbit"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "343138815478-31h81b784de8332555thq13plj42uerj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUc2DUKFtk2eqe0rA6BsOs0I4u32nDOeo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "343138815478-31h81b784de8332555thq13plj42uerj.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "343138815478-kgqbkg1stl9e66m903in9u4q1od3p6vo.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.orbit.orbit"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

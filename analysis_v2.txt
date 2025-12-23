@@ -1,0 +1,46 @@
+Analyzing orbit...                                              
+
+warning - Unused import: 'package:cloudinary_flutter/image/cld_image.dart' - lib\core\services\cloudinary_service.dart:2:8 - unused_import
+   info - 'CloudinaryContext' is deprecated and shouldn't be used. Please use CloudinaryObject instead - lib\core\services\cloudinary_service.dart:15:5 - deprecated_member_use
+   info - Don't invoke 'print' in production code - lib\core\services\cloudinary_service.dart:53:9 - avoid_print
+   info - Don't invoke 'print' in production code - lib\core\services\cloudinary_service.dart:57:7 - avoid_print
+   info - 'background' is deprecated and shouldn't be used. Use surface instead. This feature was deprecated after v3.18.0-0.1.pre - lib\core\theme\app_theme.dart:19:9 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\core\theme\app_theme.dart:32:35 - deprecated_member_use
+  error - The class 'gsi.GoogleSignIn' doesn't have an unnamed constructor - lib\features\auth\repositories\auth_repository.dart:7:48 - new_with_undefined_constructor_default
+  error - The method 'signIn' isn't defined for the type 'GoogleSignIn' - lib\features\auth\repositories\auth_repository.dart:54:71 - undefined_method
+   info - Uses 'await' on an instance of 'GoogleSignInAuthentication', which is not a subtype of 'Future' - lib\features\auth\repositories\auth_repository.dart:57:57 - await_only_futures
+   info - Don't invoke 'print' in production code - lib\features\auth\repositories\auth_repository.dart:66:7 - avoid_print
+   info - The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' - lib\features\auth\screens\login_screen.dart:2:8 - unnecessary_import
+warning - Unused import: 'package:flutter_svg/flutter_svg.dart' - lib\features\auth\screens\login_screen.dart:4:8 - unused_import
+warning - Unused import: 'package:firebase_auth/firebase_auth.dart' - lib\features\auth\screens\login_screen.dart:9:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\login_screen.dart:147:43 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\login_screen.dart:368:29 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\trial_celebration_modal.dart:64:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\trial_celebration_modal.dart:135:54 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\trial_celebration_modal.dart:156:50 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\screens\trial_celebration_modal.dart:219:43 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\chat\screens\chat_screen.dart:141:62 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\chat\screens\chat_screen.dart:201:47 - deprecated_member_use
+warning - Unused import: '../../../../core/constants/app_colors.dart' - lib\features\feed\models\category_model.dart:2:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\feed\screens\category_explorer_screen.dart:84:51 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\feed\screens\category_explorer_screen.dart:116:64 - deprecated_member_use
+warning - Unused import: '../models/product_post.dart' - lib\features\feed\screens\home_screen.dart:4:8 - unused_import
+warning - Unused import: 'package:orbit/core/theme/app_theme.dart' - lib\features\feed\screens\home_screen.dart:6:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\feed\screens\home_screen.dart:124:57 - deprecated_member_use
+   info - Don't use 'BuildContext's across async gaps - lib\features\feed\screens\search_screen.dart:40:28 - use_build_context_synchronously
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\management\screens\profile_screen.dart:50:88 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\management\screens\profile_screen.dart:146:57 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\management\screens\profile_screen.dart:262:66 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\management\screens\profile_screen.dart:462:49 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\management\screens\profile_screen.dart:488:54 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\onboarding\screens\guidelines_screen.dart:71:39 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\onboarding\screens\guidelines_screen.dart:323:33 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\onboarding\screens\splash_language_screen.dart:202:37 - deprecated_member_use
+   info - The private field _selectedImages could be 'final' - lib\features\selling_studio\screens\create_listing_screen.dart:35:15 - prefer_final_fields
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\selling_studio\screens\create_listing_screen.dart:213:58 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\selling_studio\screens\product_detail_screen.dart:247:41 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\selling_studio\screens\product_detail_screen.dart:408:36 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\selling_studio\screens\product_detail_screen.dart:479:56 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\trust\screens\buyer_feedback_modal.dart:54:56 - deprecated_member_use
+warning - Unused import: 'features/onboarding/screens/guidelines_screen.dart' - lib\main.dart:9:8 - unused_import
+

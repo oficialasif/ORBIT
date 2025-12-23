@@ -1,0 +1,86 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/chat_message.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final chatRepositoryProvider = Provider<ChatRepository>((ref) {
+  return ChatRepository(FirebaseFirestore.instance);
+});
+
+class ChatRepository {
+  final FirebaseFirestore _firestore;
+
+  ChatRepository(this._firestore);
+
+  // Send a message
+  Future<void> sendMessage(String chatId, ChatMessage message) async {
+    // Save message to subcollection 'messages' of the chat document
+    await _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('messages')
+        .add(message.toMap());
+
+    // Update last message in chat document
+    await _firestore.collection('chats').doc(chatId).set({
+      'lastMessage': message.text,
+      'updatedAt': FieldValue.serverTimestamp(),
+      // Add participants if needed, usually done on chat creation
+    }, SetOptions(merge: true));
+  }
+
+  // Get messages stream
+  Stream<List<ChatMessage>> getMessages(String chatId) {
+    return _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs.map((doc) => ChatMessage.fromMap(doc.data(), doc.id)).toList();
+    });
+  }
+
+  // Create or Get Chat ID (simplified)
+  Future<String> getChatId(String userId, String otherUserId, String productId) async {
+    // Generate a consistent ID or query for existing chat
+    // For this prototype, simple composite key:
+    final List<String> ids = [userId, otherUserId];
+    ids.sort();
+    final chatId = '${ids[0]}_${ids[1]}_$productId'; 
+    
+    // Ensure chat doc exists
+    final chatDoc = await _firestore.collection('chats').doc(chatId).get();
+    if (!chatDoc.exists) {
+      await _firestore.collection('chats').doc(chatId).set({
+        'participants': [userId, otherUserId],
+        'productId': productId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    return chatId;
+  }
+  // Get all chats for a user
+  Stream<List<Map<String, dynamic>>> getChats(String userId) {
+    return _firestore
+        .collection('chats')
+        .where('participants', arrayContains: userId)
+        .snapshots()
+        .map((snapshot) {
+      final docs = snapshot.docs;
+      docs.sort((a, b) {
+        final t1 = a.data()['updatedAt'] as Timestamp?;
+        final t2 = b.data()['updatedAt'] as Timestamp?;
+        if (t1 == null) return 1;
+        if (t2 == null) return -1;
+        return t2.compareTo(t1); 
+      });
+
+      return docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
+  }
+}
