@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_handler.dart';
 import '../models/product_post.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -129,12 +130,39 @@ class _ProductPostCardState extends State<ProductPostCard> {
                                          ],
                                        ),
                                      );
-                                     if (confirm == true) {
-                                       await ref.read(productRepositoryProvider).deleteProduct(post.id, user!.uid);
+                                     if (confirm == true && user != null) {
+                                       try {
+                                         await ref.read(productRepositoryProvider).deleteProduct(post.id, user.uid);
+                                         if (context.mounted) {
+                                           AppErrorHandler.showSuccess(context, 'Post deleted');
+                                         }
+                                       } catch (e) {
+                                         if (context.mounted) {
+                                           AppErrorHandler.showError(context, e);
+                                         }
+                                       }
                                      }
                                   } else if (value == 'hide') {
-                                     await ref.read(productRepositoryProvider).hidePost(post.id, user!.uid);
-                                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post hidden')));
+                                     if (user == null) {
+                                       AppErrorHandler.showError(
+                                         context,
+                                         const AppException(
+                                           enMessage: 'Please log in to hide posts.',
+                                           bnMessage: 'পোস্ট লুকাতে অনুগ্রহ করে লগইন করুন।',
+                                         ),
+                                       );
+                                       return;
+                                     }
+                                     try {
+                                       await ref.read(productRepositoryProvider).hidePost(post.id, user.uid);
+                                       if (context.mounted) {
+                                         AppErrorHandler.showSuccess(context, 'Post hidden');
+                                       }
+                                     } catch (e) {
+                                       if (context.mounted) {
+                                         AppErrorHandler.showError(context, e);
+                                       }
+                                     }
                                   } else if (value == 'report') {
                                     final reason = await showDialog<String>(
                                       context: context,
@@ -142,16 +170,24 @@ class _ProductPostCardState extends State<ProductPostCard> {
                                     );
                                     
                                     if (reason != null && user != null) {
-                                      final report = ReportModel(
-                                        id: const Uuid().v4(),
-                                        reporterId: user.uid,
-                                        reportedUserId: post.userId,
-                                        productId: post.id,
-                                        reason: reason,
-                                        timestamp: DateTime.now(),
-                                      );
-                                      await ref.read(reportRepositoryProvider).submitReport(report);
-                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted. Thank you.')));
+                                      try {
+                                        final report = ReportModel(
+                                          id: const Uuid().v4(),
+                                          reporterId: user.uid,
+                                          reportedUserId: post.userId,
+                                          productId: post.id,
+                                          reason: reason,
+                                          timestamp: DateTime.now(),
+                                        );
+                                        await ref.read(reportRepositoryProvider).submitReport(report);
+                                        if (context.mounted) {
+                                          AppErrorHandler.showSuccess(context, 'Report submitted. Thank you.');
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          AppErrorHandler.showError(context, e);
+                                        }
+                                      }
                                     }
                                   }
                                 },
@@ -258,31 +294,6 @@ class _ProductPostCardState extends State<ProductPostCard> {
                               }),
                             ),
                           ),
-                        // Watermark if Sold
-                        if (post.isSold)
-                          Positioned.fill(
-                             child: Center(
-                               child: Transform.rotate(
-                                 angle: -0.25,
-                                 child: Container(
-                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                   decoration: BoxDecoration(
-                                     border: Border.all(color: Colors.red, width: 4),
-                                     borderRadius: BorderRadius.circular(8),
-                                   ),
-                                   child: const Text(
-                                     'SOLD',
-                                     style: TextStyle(
-                                       color: Colors.red,
-                                       fontSize: 32,
-                                       fontWeight: FontWeight.w900,
-                                       letterSpacing: 4,
-                                     ),
-                                   ),
-                                 ),
-                               ),
-                             ),
-                          ),
                       ],
                     ),
                 ],
@@ -294,7 +305,7 @@ class _ProductPostCardState extends State<ProductPostCard> {
             Consumer(
               builder: (context, ref, _) {
                 final user = ref.watch(userProvider).value;
-                final isLiked = post.likes > 0;
+                final isLiked = post.isLikedBy(user?.uid);
                 
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -306,12 +317,24 @@ class _ProductPostCardState extends State<ProductPostCard> {
                         label: l10n.like,
                         count: post.likes > 0 ? '${post.likes}' : null,
                         color: isLiked ? Colors.red : null,
-                        onTap: () {
+                        onTap: () async {
                            if (user == null) {
-                             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Login to like products')));
+                             AppErrorHandler.showError(
+                               context,
+                               const AppException(
+                                 enMessage: 'Please log in to like products.',
+                                 bnMessage: 'পণ্য পছন্দ করতে অনুগ্রহ করে লগইন করুন।',
+                               ),
+                             );
                              return;
                            }
-                           ref.read(productRepositoryProvider).toggleLike(post.id, user.uid);
+                           try {
+                             await ref.read(productRepositoryProvider).toggleLike(post.id, user.uid);
+                           } catch (e) {
+                             if (context.mounted) {
+                               AppErrorHandler.showError(context, e);
+                             }
+                           }
                         },
                       ),
                       _ActionButton(

@@ -14,6 +14,7 @@ class ProductPost {
   final bool isBoosted;
   final bool isVerified;
   final int likes;
+  final List<String> likedBy;
   final int comments;
   final String location;
   final String title;
@@ -33,11 +34,14 @@ class ProductPost {
     this.isBoosted = false,
     this.isVerified = false,
     this.likes = 0,
+    this.likedBy = const [],
     this.comments = 0,
     required this.location,
     required this.title,
     this.isSold = false,
   });
+
+  bool isLikedBy(String? uid) => uid != null && likedBy.contains(uid);
 
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);
@@ -64,6 +68,7 @@ class ProductPost {
       'condition': condition,
       'isBoosted': isBoosted,
       'likes': likes,
+      'likedBy': likedBy,
       'comments': comments,
       'location': location,
       'title': title,
@@ -86,6 +91,7 @@ class ProductPost {
       isBoosted: map['isBoosted'] ?? false,
       isVerified: map['isVerified'] ?? false,
       likes: map['likes'] ?? 0,
+      likedBy: List<String>.from(map['likedBy'] ?? []),
       comments: map['comments'] ?? 0,
       location: map['location'] ?? '',
       title: map['title'] ?? '',

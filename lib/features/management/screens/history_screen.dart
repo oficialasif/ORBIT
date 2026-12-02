@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../../auth/providers/user_provider.dart';
 import '../models/transaction_model.dart';
 import '../repositories/payment_repository.dart';
@@ -69,7 +70,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return AppErrorView(error: snapshot.error!);
           }
           
           final transactions = snapshot.data ?? [];

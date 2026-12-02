@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../../auth/providers/user_provider.dart';
 import '../repositories/chat_repository.dart';
 import 'chat_screen.dart';
@@ -36,7 +37,7 @@ class ChatListScreen extends ConsumerWidget {
                 return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(child: Text('Error: ${snapshot.error}'));
+                return AppErrorView(error: snapshot.error!);
               }
               
               final chats = snapshot.data ?? [];
@@ -74,7 +75,7 @@ class ChatListScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, s) => Center(child: Text('Error loading user: $e')),
+        error: (e, s) => AppErrorView(error: e),
       ),
     );
   }
@@ -115,7 +116,7 @@ class _ChatListItem extends ConsumerWidget {
               MaterialPageRoute(
                 builder: (_) => ChatScreen(
                   chatId: chat['id'],
-                  otherUserId: otherUserId, // Added identifier for proper profile nav
+                  otherUserId: otherUserId,
                   otherUserName: name,
                   otherUserAvatar: avatarUrl, 
                   productId: chat['productId'], // Pass Product ID for fetching details

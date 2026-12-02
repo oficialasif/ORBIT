@@ -1,60 +1,78 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:orbit/core/utils/app_error_handler.dart';
 import 'package:orbit/features/feed/models/product_post.dart';
 import 'package:orbit/features/feed/widgets/product_post_card.dart';
 import 'package:orbit/features/feed/widgets/product_post_shimmer.dart';
+import 'package:orbit/features/selling_studio/repositories/product_repository.dart';
 
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   final String? category;
-  
-  const SearchScreen({super.key, this.category});
+  final List<String>? categories;
+
+  const SearchScreen({super.key, this.category, this.categories});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<ProductPost> _results = [];
   bool _isLoading = false;
+  Timer? _debounce;
+
+  List<String>? get _effectiveCategories {
+    if (widget.categories != null && widget.categories!.isNotEmpty) {
+      return widget.categories;
+    }
+    if (widget.category != null && widget.category!.isNotEmpty) {
+      return [widget.category!];
+    }
+    return null;
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.category != null) {
+    if (_effectiveCategories != null) {
       _performSearch('');
     }
   }
 
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      _performSearch(value);
+    });
+  }
+
   Future<void> _performSearch(String query) async {
     setState(() => _isLoading = true);
-    
-    // Basic search on title (case-sensitive unfortunately in basic Firestore)
-    // Production app would use Algolia or similar.
-    // Hack: searching by array-contains-any or client side filtering for small datasets.
-    // For this prototype: query startsWith or exact match, or client side filter.
-    
-    try {
-      final snapshot = await FirebaseFirestore.instance.collection('products').get();
-      final allProducts = snapshot.docs.map((doc) => ProductPost.fromMap(doc.data())).toList();
-      
-      final filtered = allProducts.where((p) {
-        final matchesQuery = query.isEmpty || 
-                             p.title.toLowerCase().contains(query.toLowerCase()) || 
-                             p.description.toLowerCase().contains(query.toLowerCase());
-        
-        final matchesCategory = widget.category == null || 
-                                p.category.toLowerCase() == widget.category!.toLowerCase();
-                                
-        return matchesQuery && matchesCategory;
-      }).toList();
 
-      setState(() {
-        _results = filtered;
-      });
+    try {
+      final filtered = await ref.read(productRepositoryProvider).searchProducts(
+            categories: _effectiveCategories,
+            query: query,
+            limit: 50,
+          );
+
+      if (mounted) {
+        setState(() {
+          _results = filtered;
+        });
+      }
     } catch (e) {
       if (mounted) {
-         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        AppErrorHandler.showError(context, e);
       }
     } finally {
       if (mounted) {
@@ -69,11 +87,12 @@ class _SearchScreenState extends State<SearchScreen> {
       appBar: AppBar(
         title: TextField(
           controller: _searchController,
-          autofocus: widget.category == null,
+          autofocus: _effectiveCategories == null,
           decoration: InputDecoration(
             hintText: widget.category != null ? 'Search in ${widget.category}...' : 'Search products...',
             border: InputBorder.none,
           ),
+          onChanged: _onSearchChanged,
           onSubmitted: _performSearch,
           textInputAction: TextInputAction.search,
         ),
@@ -84,21 +103,21 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ],
       ),
-      body: _isLoading 
-        ? ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: 3,
-            itemBuilder: (context, index) => const ProductPostShimmer(),
-          )
-        : _results.isEmpty 
-          ? const Center(child: Text('No results found'))
-          : ListView.builder(
+      body: _isLoading
+          ? ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _results.length,
-              itemBuilder: (context, index) {
-                return ProductPostCard(post: _results[index]);
-              },
-            ),
+              itemCount: 3,
+              itemBuilder: (context, index) => const ProductPostShimmer(),
+            )
+          : _results.isEmpty
+              ? const Center(child: Text('No results found'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    return ProductPostCard(post: _results[index]);
+                  },
+                ),
     );
   }
 }

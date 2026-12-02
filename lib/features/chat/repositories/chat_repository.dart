@@ -28,13 +28,14 @@ class ChatRepository {
     }, SetOptions(merge: true));
   }
 
-  // Get messages stream
-  Stream<List<ChatMessage>> getMessages(String chatId) {
+  // Get messages stream (bounded for scalability)
+  Stream<List<ChatMessage>> getMessages(String chatId, {int limit = 60}) {
     return _firestore
         .collection('chats')
         .doc(chatId)
         .collection('messages')
         .orderBy('timestamp', descending: true)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs.map((doc) => ChatMessage.fromMap(doc.data(), doc.id)).toList();
@@ -61,10 +62,11 @@ class ChatRepository {
     return chatId;
   }
   // Get all chats for a user
-  Stream<List<Map<String, dynamic>>> getChats(String userId) {
+  Stream<List<Map<String, dynamic>>> getChats(String userId, {int limit = 50}) {
     return _firestore
         .collection('chats')
         .where('participants', arrayContains: userId)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
       final docs = snapshot.docs;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:orbit/core/providers/navigation_provider.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../models/notification_model.dart';
 import '../widgets/notification_shimmer.dart';
 import '../repositories/notification_repository.dart';
@@ -64,7 +65,10 @@ class NotificationScreen extends ConsumerWidget {
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) => const NotificationShimmer(),
         ),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        error: (err, stack) => AppErrorView(
+          error: err,
+          onRetry: () => ref.invalidate(notificationsStreamProvider),
+        ),
       ),
     );
   }

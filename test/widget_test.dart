@@ -1,31 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/localization/locale_provider.dart';
+import 'package:orbit/features/onboarding/screens/splash_language_screen.dart';
 import 'package:orbit/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const ProviderScope(child: OrbitApp()));
+  testWidgets('OrbitApp renders startup splash and advances to language selection', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localeProvider.overrideWith(() => LocaleNotifier(AppLocales.english)),
+        ],
+        child: const OrbitApp(seenGuidelines: false),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Orbit'), findsOneWidget);
+    expect(find.text('Connect. Trade. Orbit.'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(SplashLanguageScreen), findsOneWidget);
+    expect(find.text('Choose Your Language'), findsOneWidget);
+    expect(find.text('বাংলা'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
   });
 }

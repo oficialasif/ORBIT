@@ -12,11 +12,27 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# Secrets, Environment & Local Diagnostics
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+android/key.properties
+android/hs_err_pid*.log
+android/replay_pid*.log
+.firebase/
+analysis.txt
+analysis_v2.txt
+build_log.txt
+
+# IntelliJ / Android Studio / Kotlin Cache
 *.iml
 *.ipr
 *.iws
 .idea/
+android/.kotlin/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_handler.dart';
 import '../../auth/providers/user_provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../repositories/payment_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 
 class PaymentMethodsScreen extends ConsumerStatefulWidget {
   final double? amountToPay;
@@ -25,29 +23,14 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> wit
   final _cvvController = TextEditingController();
   bool _isProcessing = false;
   String? _selectedMobileBank = 'bKash'; 
-  List<Map<String, String>> _savedCards = [];
+  List<Map<String, String>> _savedCards = [
+     {'number': '**** **** **** 1234', 'type': 'Visa'}, // Mock card
+  ];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _loadSavedCards();
-  }
-
-  Future<void> _loadSavedCards() async {
-    final prefs = await SharedPreferences.getInstance();
-    final String? cardsJson = prefs.getString('saved_cards');
-    if (cardsJson != null) {
-      final List<dynamic> decoded = jsonDecode(cardsJson);
-      setState(() {
-        _savedCards = decoded.map((e) => Map<String, String>.from(e)).toList();
-      });
-    }
-  }
-
-  Future<void> _saveCards() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('saved_cards', jsonEncode(_savedCards));
   }
 
   @override
@@ -61,13 +44,34 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> wit
   }
 
   Future<void> _processPayment(String method, {String? trxId}) async {
-    if (trxId != null && trxId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter Transaction ID')));
+    if (trxId != null) {
+      final trxErr = PaymentRepository.validateTrxId(trxId);
+      if (trxErr != null) {
+        AppErrorHandler.showError(
+          context,
+          AppException(
+            code: 'invalid-trx-id',
+            enMessage: trxErr,
+            bnMessage: 'সঠিক ট্রানজেকশন আইডি (৬–৩২ অক্ষর) লিখুন।',
+          ),
+        );
+        return;
+      }
+    }
+
+    if ((widget.amountToPay ?? 0) <= 0) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          code: 'invalid-amount',
+          enMessage: 'Please choose a Boost Credit pack or Subscription plan first.',
+          bnMessage: 'অনুগ্রহ করে আগে একটি বুস্ট ক্রেডিট প্যাক বা সাবস্ক্রিপশন প্ল্যান নির্বাচন করুন।',
+        ),
+      );
       return;
     }
 
     setState(() => _isProcessing = true);
-    await Future.delayed(const Duration(seconds: 2)); // Simulate network
     if (!mounted) return;
 
     final user = ref.read(userProvider).value;
@@ -149,92 +153,55 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> wit
         
         _trxIdController.clear();
       } catch (e) {
-         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+         if (mounted) AppErrorHandler.showError(context, e);
       }
     }
-    setState(() => _isProcessing = false);
-  }
-
-  void _removeCard(int index) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Card'),
-        content: const Text('Are you sure you want to remove this card?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _savedCards.removeAt(index);
-              });
-              _saveCards();
-              Navigator.pop(context); // Close dialog
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Card removed')));
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Remove', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  bool _validateCardNumber(String input) {
-    String number = input.replaceAll(' ', '');
-    if (number.length < 13 || number.length > 19) return false;
-    
-    // Simple Luhn Algorithm Check
-    int sum = 0;
-    bool alternate = false;
-    for (int i = number.length - 1; i >= 0; i--) {
-      int n = int.parse(number[i]);
-      if (alternate) {
-        n *= 2;
-        if (n > 9) n -= 9;
-      }
-      sum += n;
-      alternate = !alternate;
-    }
-    return sum % 10 == 0;
+    if (mounted) setState(() => _isProcessing = false);
   }
 
   void _addCard() {
-     final number = _cardNumberController.text.replaceAll(' ', '');
-     final expiry = _expiryController.text;
-     final cvv = _cvvController.text;
-
-     if (number.isEmpty || expiry.isEmpty || cvv.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All fields are required')));
-        return;
+     final digits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+     if (digits.length < 12 || digits.length > 19) {
+       AppErrorHandler.showError(
+         context,
+         const AppException(
+           enMessage: 'Enter a valid 12–19 digit card number.',
+           bnMessage: 'সঠিক ১২ থেকে ১৯ সংখ্যার কার্ড নম্বর দিন।',
+         ),
+       );
+       return;
      }
-
-     if (!_validateCardNumber(number)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invalid Card Number')));
-        return;
+     if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(_expiryController.text.trim())) {
+       AppErrorHandler.showError(
+         context,
+         const AppException(
+           enMessage: 'Enter expiry date as MM/YY.',
+           bnMessage: 'মেয়াদ MM/YY ফরম্যাটে দিন।',
+         ),
+       );
+       return;
      }
-     
-     if (cvv.length < 3) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invalid CVV')));
-        return;
+     if (!RegExp(r'^\d{3,4}$').hasMatch(_cvvController.text.trim())) {
+       AppErrorHandler.showError(
+         context,
+         const AppException(
+           enMessage: 'Enter a valid 3 or 4 digit CVV.',
+           bnMessage: 'সঠিক ৩ বা ৪ সংখ্যার CVV দিন।',
+         ),
+       );
+       return;
      }
-
-     // Simple type detection
-     String type = 'Card';
-     if (number.startsWith('4')) type = 'Visa';
-     else if (number.startsWith('5')) type = 'MasterCard';
-     else if (number.startsWith('3')) type = 'Amex';
-
      setState(() {
        _savedCards.add({
-         'number': '**** **** **** ${number.substring(number.length - 4)}',
-         'type': type, 
+         'number': '**** **** **** ${digits.substring(digits.length - 4)}',
+         'type': digits.startsWith('4') ? 'Visa' : 'Mastercard',
        });
-       _cardNumberController.clear(); _expiryController.clear(); _cvvController.clear();
+       _cardNumberController.clear();
+       _expiryController.clear();
+       _cvvController.clear();
      });
-     _saveCards();
-     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Card added successfully')));
-     Navigator.pop(context); 
+     AppErrorHandler.showSuccess(context, 'Card added successfully');
+     Navigator.pop(context);
   }
 
   void _showAddCardDialog() {
@@ -454,12 +421,7 @@ class _PaymentMethodsScreenState extends ConsumerState<PaymentMethodsScreen> wit
                    leading: const Icon(Icons.credit_card, size: 32, color: AppColors.primary),
                    title: Text(card['type']!),
                    subtitle: Text(card['number']!),
-                   trailing: isPaymentMode 
-                       ? const Icon(Icons.check_circle_outline) 
-                       : IconButton(
-                           icon: const Icon(Icons.delete, color: Colors.red),
-                           onPressed: () => _removeCard(_savedCards.indexOf(card)),
-                         ),
+                   trailing: isPaymentMode ? const Icon(Icons.check_circle_outline) : const Icon(Icons.more_vert),
                    onTap: isPaymentMode ? () => _confirmCardPayment(card) : null,
                  ),
                )),

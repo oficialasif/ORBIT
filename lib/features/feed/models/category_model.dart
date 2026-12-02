@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 class Category {
   final String id;
+  final List<String> childIds;
   final String Function(AppLocalizations) nameBuilder;
   final String? subtitle;
   final IconData icon;
@@ -13,6 +13,7 @@ class Category {
 
   const Category({
     required this.id,
+    this.childIds = const [],
     required this.nameBuilder,
     this.subtitle,
     required this.icon,
@@ -21,10 +22,13 @@ class Category {
     required this.itemCount,
   });
 
+  List<String> get effectiveIds => childIds.isEmpty ? [id] : childIds;
+
   static List<Category> getPopularCategories(AppLocalizations l10n) {
     return [
       Category(
         id: 'fashion',
+        childIds: const ['fashion', 'men', 'women', 'kids', 'beauty'],
         nameBuilder: (l) => l.catFashion,
         subtitle: 'Fashion & Clothing',
         icon: Icons.checkroom_rounded,
@@ -34,6 +38,7 @@ class Category {
       ),
       Category(
         id: 'electronics',
+        childIds: const ['electronics', 'mobile', 'computer', 'accessories'],
         nameBuilder: (l) => l.catElectronics,
         subtitle: 'Electronics',
         icon: Icons.smartphone_rounded,
@@ -43,6 +48,7 @@ class Category {
       ),
       Category(
         id: 'furniture',
+        childIds: const ['furniture', 'living', 'bedroom'],
         nameBuilder: (l) => l.catFurniture,
         subtitle: 'Furniture',
         icon: Icons.chair_rounded,
@@ -52,6 +58,7 @@ class Category {
       ),
       Category(
         id: 'home',
+        childIds: const ['home', 'kitchen', 'decor'],
         nameBuilder: (l) => l.catHomeLiving,
         subtitle: 'Home & Living',
         icon: Icons.home_rounded,

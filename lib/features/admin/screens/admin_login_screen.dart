@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as import_firestore;
+import 'package:orbit/core/services/rate_limiter_service.dart';
+import 'package:orbit/core/utils/app_error_handler.dart';
 import 'package:orbit/features/auth/repositories/auth_repository.dart';
-import 'package:orbit/features/auth/providers/user_provider.dart';
 
 class AdminLoginScreen extends ConsumerStatefulWidget {
   const AdminLoginScreen({super.key});
@@ -21,12 +22,15 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       _error = '';
     });
 
+    final rateLimiter = ref.read(rateLimiterServiceProvider);
+
     try {
+      await rateLimiter.ensureAllowed(RateLimitAction.adminLogin);
       final authRepo = ref.read(authRepositoryProvider);
-      
+
       // 1. Sign In with Google
       final credential = await authRepo.signInWithGoogle();
-      
+
       if (credential == null || credential.user == null) {
         if (mounted) setState(() => _error = 'Sign In Cancelled');
         return;
@@ -39,6 +43,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
           .get();
 
       if (!userDoc.exists) {
+        await rateLimiter.recordAttempt(RateLimitAction.adminLogin);
         if (mounted) setState(() => _error = 'User record not found.');
         return;
       }
@@ -47,17 +52,19 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       final isAdmin = (userData?['isAdmin'] ?? false) == true;
 
       if (isAdmin) {
+        await rateLimiter.reset(RateLimitAction.adminLogin);
         if (mounted) {
-           Navigator.pushReplacementNamed(context, '/asif/dashboard');
+          Navigator.pushReplacementNamed(context, '/asif/dashboard');
         }
       } else {
+        await rateLimiter.recordAttempt(RateLimitAction.adminLogin);
+        await authRepo.signOut();
         if (mounted) {
           setState(() => _error = 'Access Denied: You are not an administrator.');
         }
       }
-
     } catch (e) {
-      if (mounted) setState(() => _error = 'Login Failed: $e');
+      if (mounted) setState(() => _error = AppErrorHandler.getMessage(e, context: context));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -79,14 +86,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipOval(
-                child: Image.asset(
-                  'assets/images/logo.JPG',
-                  width: 100,
-                  height: 100,
-                  fit: BoxFit.cover,
-                ),
-              ),
+              const Icon(Icons.security, size: 64, color: Colors.blueGrey),
               const SizedBox(height: 16),
               const Text('Restricted Access', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),

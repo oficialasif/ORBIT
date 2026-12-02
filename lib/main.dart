@@ -5,10 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/localization/locale_provider.dart';
-import 'features/onboarding/screens/splash_language_screen.dart';
 import 'features/onboarding/screens/startup_splash_screen.dart';
-import 'features/onboarding/screens/guidelines_screen.dart';
-import 'features/auth/screens/auth_wrapper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -31,8 +28,16 @@ void main() async {
   
   final prefs = await SharedPreferences.getInstance();
   final seenGuidelines = prefs.getBool('seen_guidelines') ?? false;
-  
-  runApp(ProviderScope(child: OrbitApp(seenGuidelines: seenGuidelines)));
+  final savedLocale = AppLocales.fromCode(prefs.getString(AppLocales.prefKey));
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        localeProvider.overrideWith(() => LocaleNotifier(savedLocale)),
+      ],
+      child: OrbitApp(seenGuidelines: seenGuidelines),
+    ),
+  );
 }
 
 class OrbitApp extends ConsumerWidget {

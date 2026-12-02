@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/localization/locale_provider.dart'; // Import LocaleProvider
+import '../../../../core/utils/app_error_handler.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../auth/providers/user_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -251,7 +253,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        error: (err, stack) => AppErrorView(error: err),
       ),
     );
   }
@@ -270,11 +272,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-               if (controller.text.isNotEmpty) {
-                 await FirebaseFirestore.instance.collection('users').doc(ref.read(userProvider).value!.uid).update({
-                   'displayName': controller.text.trim(),
+               final trimmed = controller.text.trim();
+               if (trimmed.isEmpty) return;
+               final uid = ref.read(userProvider).value?.uid;
+               if (uid == null) return;
+               try {
+                 await FirebaseFirestore.instance.collection('users').doc(uid).update({
+                   'displayName': trimmed,
                  });
-                 if (context.mounted) Navigator.pop(context);
+                 if (context.mounted) {
+                   Navigator.pop(context);
+                   AppErrorHandler.showSuccess(context, 'Profile updated');
+                 }
+               } catch (e) {
+                 if (context.mounted) AppErrorHandler.showError(context, e);
                }
             },
             child: const Text('Save'),

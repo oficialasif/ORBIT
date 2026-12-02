@@ -89,13 +89,21 @@ class _CategoryExplorerScreenState extends ConsumerState<CategoryExplorerScreen>
               itemCount: popularCategories.length,
               itemBuilder: (context, index) {
                 final category = popularCategories[index];
-                final count = categoryCounts[category.id] ?? 0; // Use dynamic count
+                final count = category.effectiveIds.fold<int>(
+                  0,
+                  (sum, id) => sum + (categoryCounts[id] ?? 0),
+                );
                 
                 return GestureDetector(
                    onTap: () {
                      Navigator.push(
                        context,
-                       MaterialPageRoute(builder: (_) => SearchScreen(category: category.id)),
+                       MaterialPageRoute(
+                         builder: (_) => SearchScreen(
+                           category: category.id,
+                           categories: category.effectiveIds,
+                         ),
+                       ),
                      );
                    },
                   child: Container(

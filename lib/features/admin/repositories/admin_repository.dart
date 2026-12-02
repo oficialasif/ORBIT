@@ -6,10 +6,11 @@ import '../models/admin_stats_model.dart' as import_stats;
 class AdminRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<List<TransactionModel>> getPendingTransactions() async {
+  Future<List<TransactionModel>> getPendingTransactions({int limit = 100}) async {
     final snapshot = await _firestore
         .collection('transactions')
         .where('status', isEqualTo: 'pending')
+        .limit(limit)
         .get();
 
     final transactions = snapshot.docs
@@ -34,10 +35,11 @@ class AdminRepository {
     });
   }
 
-  Future<List<TransactionModel>> getVerifiedBoostTransactions() async {
+  Future<List<TransactionModel>> getVerifiedBoostTransactions({int limit = 100}) async {
     final snapshot = await _firestore
         .collection('transactions')
         .where('status', isEqualTo: 'payment_verified')
+        .limit(limit)
         .get();
 
     return snapshot.docs
@@ -46,10 +48,11 @@ class AdminRepository {
         .toList();
   }
 
-  Future<List<TransactionModel>> getVerifiedPremiumTransactions() async {
+  Future<List<TransactionModel>> getVerifiedPremiumTransactions({int limit = 100}) async {
     final snapshot = await _firestore
         .collection('transactions')
         .where('status', isEqualTo: 'payment_verified')
+        .limit(limit)
         .get();
 
     return snapshot.docs
@@ -115,6 +118,7 @@ class AdminRepository {
       final verifiedSnapshot = await _firestore
           .collection('transactions')
           .where('status', isEqualTo: 'payment_verified')
+          .limit(200)
           .get();
       
       int pendingBoosts = 0;
@@ -138,6 +142,7 @@ class AdminRepository {
       final completedSnapshot = await _firestore
           .collection('transactions')
           .where('status', isEqualTo: 'completed')
+          .limit(500)
           .get();
       
       double totalRevenue = 0;
@@ -170,10 +175,11 @@ class AdminRepository {
       // 5. Weekly Activity (Last 4 Weeks)
       final fourWeeksAgo = DateTime.now().subtract(const Duration(days: 28));
       
-      // New Users
+      // New Users (bounded for scalability)
       final recentUsersSnapshot = await _firestore
           .collection('users')
           .where('joinedAt', isGreaterThan: Timestamp.fromDate(fourWeeksAgo))
+          .limit(500)
           .get();
       
       List<int> weeklyNewUsers = List.filled(4, 0);
@@ -186,10 +192,11 @@ class AdminRepository {
           }
       }
 
-      // New Posts
+      // New Posts (bounded for scalability)
       final recentPostsSnapshot = await _firestore
           .collection('products')
           .where('createdAt', isGreaterThan: Timestamp.fromDate(fourWeeksAgo))
+          .limit(500)
           .get();
       
       List<int> weeklyNewPosts = List.filled(4, 0);

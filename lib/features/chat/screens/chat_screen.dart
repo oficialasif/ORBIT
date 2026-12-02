@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_handler.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../models/chat_message.dart';
 import '../repositories/chat_repository.dart';
@@ -8,7 +10,6 @@ import '../../auth/providers/user_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../trust/screens/buyer_feedback_modal.dart';
 import '../../selling_studio/repositories/product_repository.dart';
-import '../../feed/models/product_post.dart';
 import '../../management/screens/seller_profile_screen.dart';
 
 final chatMessagesStreamProvider = StreamProvider.autoDispose.family<List<ChatMessage>, String>((ref, chatId) {
@@ -31,7 +32,7 @@ final chatMessagesStreamProvider = StreamProvider.autoDispose.family<List<ChatMe
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
-  final String otherUserId; // Added
+  final String otherUserId;
   final String otherUserName;
   final String otherUserAvatar;
   final String? productId; // Changed to optional ID
@@ -42,7 +43,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
     super.key,
     required this.chatId,
-    required this.otherUserId,
+    this.otherUserId = '',
     required this.otherUserName,
     required this.otherUserAvatar,
     this.productId,
@@ -68,15 +69,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (user == null) return;
 
     final message = ChatMessage(
-      id: '', 
+      id: '',
       text: text,
       senderId: user.uid,
-      isMe: true, 
+      isMe: true,
       time: DateTime.now().toIso8601String(),
       type: MessageType.text,
     );
-    
-    await ref.read(chatRepositoryProvider).sendMessage(widget.chatId, message);
+
+    try {
+      await ref.read(chatRepositoryProvider).sendMessage(widget.chatId, message);
+    } catch (e) {
+      if (mounted) {
+        AppErrorHandler.showError(context, e);
+      }
+    }
   }
 
   @override
@@ -84,19 +91,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final l10n = AppLocalizations.of(context)!;
     final messagesAsync = ref.watch(chatMessagesStreamProvider(widget.chatId));
 
-    // Determine product details preferences: Fetched > Passed
-    final productAsync = widget.productId != null 
-        ? ref.watch(productByIdProvider(widget.productId!)) 
-        : const AsyncValue<ProductPost?>.data(null);
+    // Determine product details
+    String pName = widget.productName;
+    String pPrice = widget.productPrice;
+    String pImage = widget.productImageUrl;
     
-    final fetchedProduct = productAsync.value;
-    
-    final pName = (fetchedProduct?.title.isNotEmpty == true) ? fetchedProduct!.title : widget.productName;
-    final pPrice = (fetchedProduct?.price != null) ? fetchedProduct!.formattedPrice : widget.productPrice;
-    final pImage = (fetchedProduct?.imageUrl.isNotEmpty == true) ? fetchedProduct!.imageUrl : widget.productImageUrl;
-    
-    // Removed blocking check to allow chat even if product is missing
-
+    // If we have an ID but missing details, fetch them
+    if (widget.productId != null && (pName.isEmpty || pPrice.isEmpty)) {
+       final productAsync = ref.watch(productByIdProvider(widget.productId!));
+       productAsync.whenData((product) {
+         if (product != null) {
+           pName = product.title;
+           pPrice = product.formattedPrice;
+           pImage = product.imageUrl;
+         }
+       });
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -109,18 +119,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: InkWell(
-          onTap: () {
-             Navigator.push(
-               context,
-               MaterialPageRoute(builder: (_) => SellerProfileScreen(
-                 userId: widget.otherUserId,
-                 userName: widget.otherUserName, // Optional fallback
-                 userAvatar: widget.otherUserAvatar,
-               )),
-             );
-          },
+          onTap: widget.otherUserId.isEmpty
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SellerProfileScreen(
+                        userId: widget.otherUserId,
+                        userName: widget.otherUserName,
+                        userAvatar: widget.otherUserAvatar,
+                      ),
+                    ),
+                  );
+                },
           child: Row(
-          children: [
+            children: [
             CircleAvatar(
               radius: 20,
               backgroundImage: CachedNetworkImageProvider(widget.otherUserAvatar.isNotEmpty ? widget.otherUserAvatar : "https://ui-avatars.com/api/?name=${widget.otherUserName}&background=random"),
@@ -145,7 +159,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           ],
-        ),
+          ),
         ),
         actions: [
           IconButton(
@@ -158,56 +172,54 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       body: Column(
         children: [
-          if (pName.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                if (widget.productId != null) {
-                   Navigator.pushNamed(context, '/product', arguments: widget.productId); // Or push screen directly if route not set
-                   // To avoid circular dependency or context issues, assume user logic handles this or valid route.
-                   // Since we don't have named route established in main.dart for ID, maybe skip nav or use provider.
-                }
-              },
-              child: Container(
-                 margin: const EdgeInsets.all(16),
-                 padding: const EdgeInsets.all(12),
-                 decoration: BoxDecoration(
-                   color: const Color(0xFFFFF9E5), // Light Yellow bg for product
-                   borderRadius: BorderRadius.circular(16),
-                   border: Border.all(color: AppColors.secondary.withOpacity(0.2)),
-                 ),
-                 child: Row(
-                   children: [
-                     ClipRRect(
-                       borderRadius: BorderRadius.circular(8),
-                       child: CachedNetworkImage(
-                         imageUrl: pImage,
-                         width: 60,
-                         height: 60,
-                         fit: BoxFit.cover,
-                         errorWidget: (context, url, error) => const Icon(Icons.error),
-                       ),
-                     ),
-                     const SizedBox(width: 12),
-                     Expanded(
-                       child: Column(
-                         crossAxisAlignment: CrossAxisAlignment.start,
-                         children: [
-                           Text(
-                             pName,
-                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                             maxLines: 1, overflow: TextOverflow.ellipsis,
+          if (pName.isNotEmpty || pImage.isNotEmpty)
+            Container(
+               margin: const EdgeInsets.all(16),
+               padding: const EdgeInsets.all(12),
+               decoration: BoxDecoration(
+                 color: const Color(0xFFFFF9E5), // Light Yellow bg for product
+                 borderRadius: BorderRadius.circular(16),
+                 border: Border.all(color: AppColors.secondary.withValues(alpha: 0.2)),
+               ),
+               child: Row(
+                 children: [
+                   ClipRRect(
+                     borderRadius: BorderRadius.circular(8),
+                     child: pImage.isNotEmpty
+                         ? CachedNetworkImage(
+                             imageUrl: pImage,
+                             width: 60,
+                             height: 60,
+                             fit: BoxFit.cover,
+                             errorWidget: (context, url, error) => const Icon(Icons.image_not_supported),
+                           )
+                         : Container(
+                             width: 60,
+                             height: 60,
+                             color: Colors.grey.shade200,
+                             child: const Icon(Icons.shopping_bag_outlined, color: Colors.grey),
                            ),
-                           Text(
-                             pPrice,
-                             style: const TextStyle(color: AppColors.engagement, fontWeight: FontWeight.bold, fontSize: 14),
-                           ),
-                         ],
-                       ),
+                   ),
+                   const SizedBox(width: 12),
+                   Expanded(
+                     child: Column(
+                       crossAxisAlignment: CrossAxisAlignment.start,
+                       children: [
+                         Text(
+                           pName,
+                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                           maxLines: 1, overflow: TextOverflow.ellipsis,
+                         ),
+                         Text(
+                           pPrice,
+                           style: const TextStyle(color: AppColors.engagement, fontWeight: FontWeight.bold, fontSize: 14),
+                         ),
+                       ],
                      ),
-                     const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
-                   ],
-                 ),
-              ),
+                   ),
+                   const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                 ],
+               ),
             ),
           
           Expanded(
@@ -224,7 +236,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 },
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text('Error: $err')),
+              error: (err, stack) => AppErrorView(error: err),
             ),
           ),
           

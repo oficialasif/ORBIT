@@ -2,22 +2,24 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/user_provider.dart';
 import '../models/notification_model.dart';
-import 'package:uuid/uuid.dart';
 
 class NotificationRepository {
   final FirebaseFirestore _firestore;
-  
+  final Set<String> _seededCheckedUsers = {};
+
   NotificationRepository(this._firestore);
 
-  Stream<List<NotificationModel>> getNotifications(String userId) {
-    // Check if we need to seed notifications for demo
-    _checkAndSeed(userId);
+  Stream<List<NotificationModel>> getNotifications(String userId, {int limit = 50}) {
+    if (_seededCheckedUsers.add(userId)) {
+      _checkAndSeed(userId);
+    }
 
     return _firestore
         .collection('users')
         .doc(userId)
         .collection('notifications')
         .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => NotificationModel.fromMap(doc.data(), doc.id))

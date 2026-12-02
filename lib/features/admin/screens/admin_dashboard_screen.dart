@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../auth/providers/user_provider.dart';
 import '../../auth/repositories/auth_repository.dart';
 import '../repositories/admin_repository.dart';
 import '../models/admin_stats_model.dart' as import_stats;
@@ -35,6 +36,60 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final userAsync = ref.watch(userProvider);
+    return userAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => _buildUnauthorizedView(context),
+      data: (user) {
+        if (user == null || !user.isAdmin) {
+          return _buildUnauthorizedView(context);
+        }
+        return _buildDashboardScaffold(context);
+      },
+    );
+  }
+
+  Widget _buildUnauthorizedView(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.blueGrey.shade900,
+      body: Center(
+        child: Container(
+          width: 380,
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.gpp_bad_outlined, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              const Text(
+                'Access Denied',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Administrator privileges are required to view this dashboard.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pushReplacementNamed(context, '/asif/login'),
+                child: const Text('Go to Admin Login'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDashboardScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5), // Light Grey background for content
       body: Row(
@@ -63,14 +118,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(color: Colors.blueAccent, shape: BoxShape.circle),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/logo.JPG',
-                            fit: BoxFit.cover,
-                            width: 24,
-                            height: 24,
-                          ),
-                        ),
+                        child: const Icon(Icons.hub, color: Colors.white),
                       ),
                       const SizedBox(width: 12),
                       const Text(

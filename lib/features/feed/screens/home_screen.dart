@@ -4,7 +4,6 @@ import '../../../../core/constants/app_colors.dart';
 import '../models/product_post.dart';
 import '../widgets/product_post_card.dart';
 import '../widgets/product_post_shimmer.dart';
-import 'package:orbit/core/theme/app_theme.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
 import '../../selling_studio/repositories/product_repository.dart';
@@ -16,6 +15,7 @@ import 'search_screen.dart';
 import 'notification_screen.dart';
 
 import 'package:orbit/core/widgets/user_avatar.dart';
+import 'package:orbit/core/widgets/app_error_view.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
@@ -32,14 +32,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with AutomaticKeepAlive
   bool get wantKeepAlive => true;
 
   Future<void> _handleRefresh() async {
+    ref.read(feedLimitProvider.notifier).reset();
     final products = ref.read(productsStreamProvider).value;
     if (products != null) {
       setState(() {
         _shuffledIds = products.map((p) => p.id).toList()..shuffle();
       });
     }
-    // Small delay for UX
-    await Future.delayed(const Duration(milliseconds: 800));
+    await Future.delayed(const Duration(milliseconds: 600));
   }
 
   @override
@@ -78,13 +78,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with AutomaticKeepAlive
         elevation: 0,
         title: Row(
           children: [
-             ClipOval(
-               child: Image.asset(
-                 'assets/images/logo.JPG',
-                 height: 32,
-                 width: 32,
-                 fit: BoxFit.cover,
-               ),
+             Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.share_location_rounded, color: Colors.white, size: 16),
              ),
              const SizedBox(width: 8),
              const Text(
@@ -283,14 +283,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with AutomaticKeepAlive
                 return SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
+                      if (index == finalProducts.length) {
+                        final currentLimit = ref.watch(feedLimitProvider);
+                        if (products.length < currentLimit) {
+                          return const SizedBox(height: 24);
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                          child: OutlinedButton.icon(
+                            onPressed: () => ref.read(feedLimitProvider.notifier).loadMore(),
+                            icon: const Icon(Icons.expand_more, color: AppColors.primary),
+                            label: const Text('Load More Products', style: TextStyle(color: AppColors.primary)),
+                          ),
+                        );
+                      }
                       final post = finalProducts[index];
                       return ProductPostCard(post: post);
                     },
-                    childCount: finalProducts.length,
+                    childCount: finalProducts.length + 1,
                   ),
                 );
               },
-              error: (err, stack) => SliverToBoxAdapter(child: Center(child: Text('Error: $err'))),
+              error: (err, stack) => SliverToBoxAdapter(
+                child: AppErrorView(
+                  error: err,
+                  onRetry: () => ref.invalidate(productsStreamProvider),
+                ),
+              ),
               loading: () => SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => const ProductPostShimmer(),

@@ -5,7 +5,7 @@ import '../repositories/report_repository.dart';
 import '../models/report_model.dart';
 
 // ... imports
-import '../../auth/repositories/auth_repository.dart';
+import '../../auth/providers/user_provider.dart';
 import '../../selling_studio/repositories/product_repository.dart';
 import '../../selling_studio/screens/product_detail_screen.dart';
 import '../../feed/models/product_post.dart';
@@ -67,10 +67,8 @@ class _ReportCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    
-    // Futures
-    final reporterFuture = ref.watch(authRepositoryProvider).getUserData(report.reporterId);
-    final reportedUserFuture = ref.watch(authRepositoryProvider).getUserData(report.reportedUserId);
+    final reporterAsync = ref.watch(userByIdProvider(report.reporterId));
+    final reportedUserAsync = ref.watch(userByIdProvider(report.reportedUserId));
     final productFuture = ref.watch(productByIdProvider(report.productId));
 
     return Card(
@@ -112,25 +110,19 @@ class _ReportCard extends ConsumerWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('Report by: ', style: TextStyle(color: Colors.grey[600], fontSize: 13)),
-                      productFuture.when( // Using any provider here just to wait, effectively building inline
-                         data: (_) => FutureBuilder(
-                           future: reporterFuture,
-                           builder: (context, s) => Text(s.data?.displayName ?? report.reporterId, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                         ),
-                         loading: () => const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1)), 
-                         error: (_,__) => const Text('Unknown'),
+                      reporterAsync.when(
+                        data: (u) => Text(u?.displayName ?? report.reporterId, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        loading: () => const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1)),
+                        error: (_, __) => const Text('Unknown'),
                       ),
                       const SizedBox(width: 8),
                       const Icon(Icons.arrow_forward, size: 12, color: Colors.grey),
                       const SizedBox(width: 8),
                       Text('Reported: ', style: TextStyle(color: Colors.grey[600], fontSize: 13)),
-                      productFuture.when(
-                         data: (_) => FutureBuilder(
-                           future: reportedUserFuture,
-                           builder: (context, s) => Text(s.data?.displayName ?? report.reportedUserId, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 13)),
-                         ),
-                         loading: () => const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1)),
-                         error: (_,__) => const Text('Unknown'),
+                      reportedUserAsync.when(
+                        data: (u) => Text(u?.displayName ?? report.reportedUserId, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 13)),
+                        loading: () => const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1)),
+                        error: (_, __) => const Text('Unknown'),
                       ),
                     ],
                   ),

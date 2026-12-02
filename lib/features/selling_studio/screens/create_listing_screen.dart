@@ -4,20 +4,15 @@ import '../../../../core/constants/app_colors.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/providers/navigation_provider.dart';
 import '../../../../core/services/cloudinary_service.dart';
+import '../../../../core/utils/app_error_handler.dart';
 import '../repositories/product_repository.dart';
 import '../../feed/models/product_post.dart';
 import '../../feed/models/category_model.dart' as cat_model;
 import '../../auth/providers/user_provider.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart'; // for kIsWeb
-import '../../../../core/providers/navigation_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
-
-final productRepositoryProvider = Provider<ProductRepository>((ref) {
-  return ProductRepository(FirebaseFirestore.instance);
-});
 
 class CreateListingScreen extends ConsumerStatefulWidget {
   final ProductPost? editProduct;
@@ -73,98 +68,18 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     }
   }
 
-  Future<void> _showImageSelectionModal() async {
-    final remainingSlots = 3 - (_selectedImages.length + _existingImageUrls.length);
-    if (remainingSlots <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Maximum 3 photos allowed')));
-      return;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt, color: AppColors.primary),
-              title: const Text('Take a Photo'),
-              onTap: () {
-                Navigator.pop(context);
-                _pickImage(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library, color: AppColors.secondary),
-              title: const Text('Choose from Gallery'),
-              onTap: () {
-                Navigator.pop(context);
-                _pickImage(ImageSource.gallery);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    // Permission Check
-    Permission permission = source == ImageSource.camera ? Permission.camera : (Platform.isAndroid ? Permission.storage : Permission.photos);
-    
-    // For Android 13+, separate permissions
-    if (Platform.isAndroid && source == ImageSource.gallery) {
-       final sdkInt = 33; // Mocking check, usually device_info
-       // We can just rely on pickMultiImage handling implementation or request photos
-       if (await Permission.photos.request().isGranted) {
-         // good
-       } else if (await Permission.storage.request().isGranted) {
-         // good
-       }
-       // If camera
-    }
-    
-    if (source == ImageSource.camera) {
-      final status = await Permission.camera.request();
-      if (!status.isGranted) {
+  Future<void> _pickImages() async {
+    final List<XFile> images = await _picker.pickMultiImage(limit: 3);
+    if (images.isNotEmpty) {
+      final totalImages = _selectedImages.length + _existingImageUrls.length + images.length;
+      if (totalImages > 3) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Camera permission is required')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Maximum 3 photos allowed')));
         return;
       }
-    }
-
-    try {
-      if (source == ImageSource.camera) {
-        final XFile? image = await _picker.pickImage(source: ImageSource.camera, imageQuality: 80);
-        if (image != null) {
-          setState(() {
-            _selectedImages.add(image);
-          });
-        }
-      } else {
-        // Gallery - Multi selection
-        final List<XFile> images = await _picker.pickMultiImage(imageQuality: 80);
-        if (images.isNotEmpty) {
-           final totalImages = _selectedImages.length + _existingImageUrls.length + images.length;
-           if (totalImages > 3) {
-             if (!mounted) return;
-             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Maximum 3 photos allowed. Some images were not added.')));
-             
-             // Add only up to limit
-             final slots = 3 - (_selectedImages.length + _existingImageUrls.length);
-             setState(() {
-               _selectedImages.addAll(images.take(slots));
-             });
-           } else {
-             setState(() {
-               _selectedImages.addAll(images);
-             });
-           }
-        }
-      }
-    } catch (e) {
-      print("Error picking image: $e");
+      setState(() {
+        _selectedImages.addAll(images);
+      });
     }
   }
 
@@ -189,7 +104,34 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     
     final user = ref.read(userProvider).value;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You must be logged in')));
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          enMessage: 'You must be logged in to post.',
+          bnMessage: 'পোস্ট করতে অনুগ্রহ করে লগইন করুন।',
+        ),
+      );
+      return;
+    }
+    if (user.isBanned) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          enMessage: 'Your account is suspended and cannot publish listings.',
+          bnMessage: 'আপনার অ্যাকাউন্ট স্থগিত থাকায় নতুন পণ্য পোস্ট করা যাবে না।',
+        ),
+      );
+      return;
+    }
+    final isEdit = widget.editProduct != null;
+    if (!isEdit && _boostPost && user.boostCredits < 2) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          enMessage: 'Insufficient Boost Credits (2 credits needed).',
+          bnMessage: 'পর্যাপ্ত বুস্ট ক্রেডিট নেই (২টি ক্রেডিট প্রয়োজন)।',
+        ),
+      );
       return;
     }
 
@@ -204,7 +146,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         if (url != null) finalImageUrls.add(url);
       }
 
-      if (finalImageUrls.isEmpty) throw Exception("Image upload failed");
+      if (finalImageUrls.isEmpty) {
+        throw const AppException(
+          code: 'upload-failed',
+          enMessage: 'Image upload failed. Please try again.',
+          bnMessage: 'ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।',
+        );
+      }
 
       // 2. Create/Update Product
       final isEdit = widget.editProduct != null;
@@ -232,36 +180,30 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
          await ref.read(productRepositoryProvider).updateProduct(product);
          if (!mounted) return;
          Navigator.pop(context);
-         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Product Updated Successfully!')));
+         AppErrorHandler.showSuccess(context, 'Product Updated Successfully!');
       } else {
          await ref.read(productRepositoryProvider).createProduct(product);
          if (!mounted) return;
-         
          if (widget.isMainTab) {
-           // If in main tab, switch to home screen instead of popping
-           // Also clear form if needed, but for now just switch
            ref.read(navigationProvider.notifier).setIndex(0);
-           // We also need to notify MainScreen to switch page, but since we are inside it,
-           // triggering provider change might be enough if MainScreen listens to it.
-           // However, MainScreen uses PageController. We might need a global event or just let user discover
-           // For simplicity in this structure: Just show snackbar. 
-           // Ideally we should reset the form.
            setState(() {
              _titleController.clear();
              _priceController.clear();
              _descriptionController.clear();
              _selectedImages.clear();
              _selectedCategory = null;
+             _boostPost = false;
+             _termsAccepted = false;
            });
          } else {
            Navigator.pop(context);
          }
-         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Product Published Successfully!')));
+         AppErrorHandler.showSuccess(context, 'Product Published Successfully!');
       }
 
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      AppErrorHandler.showError(context, e);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -280,10 +222,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: widget.isMainTab ? null : IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: !widget.isMainTab,
+        leading: widget.isMainTab
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+                onPressed: () => Navigator.pop(context),
+              ),
         centerTitle: true,
         title: Column(
           children: [
@@ -336,7 +281,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                          } else if (hasNew) {
                            _removeNewImage(index - existingCount);
                          } else {
-                           _showImageSelectionModal();
+                           _pickImages();
                          }
                       },
                       child: Container(
@@ -447,8 +392,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _priceController,
-                keyboardType: TextInputType.number,
-                validator: (val) => val == null || val.isEmpty ? 'Price is required' : null,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Price is required';
+                  }
+                  final parsed = double.tryParse(val.trim());
+                  if (parsed == null || parsed <= 0) {
+                    return 'Enter a valid price greater than 0';
+                  }
+                  if (parsed > 100000000) {
+                    return 'Price exceeds maximum allowed limit';
+                  }
+                  return null;
+                },
                 decoration: InputDecoration(
                   prefixText: '৳ ',
                   hintText: '0',
@@ -555,7 +512,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                          ),
                          Switch(
                            value: _boostPost,
-                           onChanged: (val) => setState(() => _boostPost = val),
+                           onChanged: (val) {
+                             final credits = ref.read(userProvider).value?.boostCredits ?? 0;
+                             if (val && widget.editProduct == null && credits < 2) {
+                               AppErrorHandler.showError(
+                                 context,
+                                 const AppException(
+                                   enMessage: 'You need at least 2 Boost Credits to boost.',
+                                   bnMessage: 'বুস্ট করতে কমপক্ষে ২টি বুস্ট ক্রেডিট প্রয়োজন।',
+                                 ),
+                               );
+                               return;
+                             }
+                             setState(() => _boostPost = val);
+                           },
                            activeColor: Colors.white,
                            activeTrackColor: Colors.black,
                          ),
@@ -570,7 +540,10 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                              crossAxisAlignment: CrossAxisAlignment.start,
                              children: [
                                Text(getMainTitle(l10n.cost), style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                               Text(l10n.currentBalance(12), style: const TextStyle(fontSize: 10, color: Colors.black45)),
+                               Text(
+                                 l10n.currentBalance(ref.watch(userProvider).value?.boostCredits ?? 0),
+                                 style: const TextStyle(fontSize: 10, color: Colors.black45),
+                               ),
                              ],
                            ),
                            Row(

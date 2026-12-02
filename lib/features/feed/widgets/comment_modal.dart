@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:orbit/core/constants/app_colors.dart';
+import 'package:orbit/core/utils/app_error_handler.dart';
+import 'package:orbit/core/widgets/app_error_view.dart';
 import 'package:orbit/core/widgets/user_avatar.dart';
 import 'package:orbit/features/auth/providers/user_provider.dart';
 import 'package:orbit/features/feed/models/comment_model.dart';
@@ -142,9 +144,7 @@ class _CommentModalState extends ConsumerState<CommentModal> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to post comment: $e')),
-        );
+        AppErrorHandler.showError(context, e);
       }
     }
   }
@@ -208,7 +208,7 @@ class _CommentModalState extends ConsumerState<CommentModal> {
                       return const Center(child: CircularProgressIndicator());
                     }
                     if (snapshot.hasError) {
-                      return Center(child: Text("Error: ${snapshot.error}"));
+                      return AppErrorView(error: snapshot.error!);
                     }
 
                     final allComments = snapshot.data ?? [];

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_error_view.dart';
 import '../../auth/providers/user_provider.dart';
 import '../../feed/models/product_post.dart';
 import '../../feed/widgets/product_post_card.dart';
@@ -37,7 +38,7 @@ class MyListingsScreen extends ConsumerWidget {
                  return const Center(child: CircularProgressIndicator());
               }
               if (snapshot.hasError) {
-                return Center(child: Text('Error: ${snapshot.error}'));
+                return AppErrorView(error: snapshot.error!);
               }
               
               final docs = snapshot.data?.docs ?? [];
@@ -75,7 +76,7 @@ class MyListingsScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        error: (err, stack) => AppErrorView(error: err),
       ),
     );
   }

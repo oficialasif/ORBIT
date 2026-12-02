@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:orbit/core/constants/app_colors.dart';
+import 'package:orbit/core/utils/app_error_handler.dart';
 import '../repositories/story_repository.dart';
 import '../../auth/providers/user_provider.dart';
 
@@ -17,7 +19,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
   XFile? _imageFile;
   final TextEditingController _textController = TextEditingController();
   bool _isUploading = false;
-  Offset _textPos = const Offset(50, 100); // Initial position
 
   Future<void> _pickImage() async {
     final picker = ImagePicker();
@@ -51,27 +52,12 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+        AppErrorHandler.showError(context, e);
       }
     } finally {
       if (mounted) {
         setState(() => _isUploading = false);
       }
-    }
-  }
-
-  void _addEmoji(String emoji) {
-    // Insert emoji at cursor or append
-    final text = _textController.text;
-    final selection = _textController.selection;
-    if (selection.isValid && selection.start >= 0) {
-       final newText = text.replaceRange(selection.start, selection.end, emoji);
-       _textController.value = TextEditingValue(
-         text: newText,
-         selection: TextSelection.collapsed(offset: selection.start + emoji.length),
-       );
-    } else {
-       _textController.text += emoji;
     }
   }
 
@@ -124,78 +110,26 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                     : Stack(
                         alignment: Alignment.center,
                         children: [
-                          _imageFile != null 
-                              ? Image.file(
-                                  File(_imageFile!.path), 
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Center(child: Text('Error: $error', style: const TextStyle(color: Colors.red)));
-                                  },
-                                )
-                              : Image.network(_imageFile!.path, fit: BoxFit.cover), // Fallback/Web logic if needed, but mainly file for mobile
-                          // Text Overlay
-                          // Text Overlay (Movable)
+                          kIsWeb
+                              ? Image.network(_imageFile!.path, fit: BoxFit.cover)
+                              : Image.file(File(_imageFile!.path), fit: BoxFit.cover),
                           Positioned(
-                             top: _textPos.dy,
-                             left: _textPos.dx,
-                             child: GestureDetector(
-                               onPanUpdate: (details) {
-                                 setState(() {
-                                   _textPos += details.delta;
-                                 });
-                               },
-                               child: Container(
-                                 width: 300, // Limit width
-                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                 decoration: BoxDecoration(
-                                   color: Colors.black.withOpacity(0.6), // Darker background
-                                   borderRadius: BorderRadius.circular(8),
-                                   border: Border.all(color: Colors.white24), // Subtle border
+                             bottom: 50,
+                             left: 16, right: 16,
+                             child: Container(
+                               padding: const EdgeInsets.all(8),
+                               decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                               child: TextField(
+                                 controller: _textController,
+                                 style: const TextStyle(color: Colors.white),
+                                 decoration: const InputDecoration(
+                                   hintText: 'Add a caption...',
+                                   hintStyle: TextStyle(color: Colors.white70),
+                                   border: InputBorder.none,
                                  ),
-                                 child: TextField(
-                                   controller: _textController,
-                                   style: const TextStyle(
-                                     color: Colors.white, 
-                                     fontSize: 24, 
-                                     fontWeight: FontWeight.bold,
-                                     shadows: [Shadow(color: Colors.black, blurRadius: 4)],
-                                   ),
-                                   decoration: const InputDecoration(
-                                     hintText: 'Type something...',
-                                     hintStyle: TextStyle(color: Colors.white70),
-                                     border: InputBorder.none,
-                                     fillColor: Colors.transparent, 
-                                     filled: true,
-                                   ),
-                                   textAlign: TextAlign.center,
-                                   maxLines: null,
-                                 ),
+                                 textAlign: TextAlign.center,
                                ),
                              ),
-                          ),
-                          
-                          // Emoji Quick Bar
-                          Positioned(
-                            bottom: 100,
-                            child: Container(
-                              height: 50,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(30)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _EmojiButton('🔥', onTap: () => _addEmoji('🔥')),
-                                  const SizedBox(width: 12),
-                                  _EmojiButton('❤️', onTap: () => _addEmoji('❤️')),
-                                  const SizedBox(width: 12),
-                                  _EmojiButton('😍', onTap: () => _addEmoji('😍')),
-                                  const SizedBox(width: 12),
-                                  _EmojiButton('😂', onTap: () => _addEmoji('😂')),
-                                  const SizedBox(width: 12),
-                                  _EmojiButton('👍', onTap: () => _addEmoji('👍')),
-                                ],
-                              ),
-                            ),
                           ),
                         ],
                       ),
@@ -204,20 +138,6 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _EmojiButton extends StatelessWidget {
-  final String emoji;
-  final VoidCallback onTap;
-  const _EmojiButton(this.emoji, {required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Text(emoji, style: const TextStyle(fontSize: 24)),
     );
   }
 }

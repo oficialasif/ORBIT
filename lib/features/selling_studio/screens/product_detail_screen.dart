@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/utils/app_error_handler.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../chat/screens/chat_screen.dart';
@@ -79,7 +80,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       await ref.read(productRepositoryProvider).addComment(widget.product.id, comment);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to post comment: $e')));
+        AppErrorHandler.showError(context, e);
       }
     }
   }
