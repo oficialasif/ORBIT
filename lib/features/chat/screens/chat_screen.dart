@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -63,23 +64,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
-    _messageController.clear();
+    final uid = ref.read(userProvider).value?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          code: 'unauthenticated',
+          enMessage: 'Please log in to send messages.',
+          bnMessage: 'বার্তা পাঠাতে অনুগ্রহ করে লগইন করুন।',
+        ),
+      );
+      return;
+    }
 
-    final user = ref.read(userProvider).value;
-    if (user == null) return;
+    _messageController.clear();
 
     final message = ChatMessage(
       id: '',
       text: text,
-      senderId: user.uid,
+      senderId: uid,
       isMe: true,
       time: DateTime.now().toIso8601String(),
       type: MessageType.text,
     );
 
     try {
-      await ref.read(chatRepositoryProvider).sendMessage(widget.chatId, message);
+      await ref.read(chatRepositoryProvider).sendMessage(
+            widget.chatId,
+            message,
+            otherUserId: widget.otherUserId,
+            productId: widget.productId,
+          );
     } catch (e) {
+      if (_messageController.text.isEmpty) {
+        _messageController.text = text;
+      }
       if (mounted) {
         AppErrorHandler.showError(context, e);
       }

@@ -16,13 +16,13 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userDoc(request.auth.uid).data.isAdmin == true;
+        && userDoc(request.auth.uid).data.get('isAdmin', false) == true;
     }
 
     function isNotBanned() {
       return isSignedIn()
         && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            || userDoc(request.auth.uid).data.isBanned != true);
+            || userDoc(request.auth.uid).data.get('isBanned', false) != true);
     }
 
     // Users collection
@@ -51,8 +51,16 @@ service cloud.firestore {
               'subscriptionExpiry',
               'uid'
             ])
-            && request.resource.data.get('boostCredits', 0) <= resource.data.get('boostCredits', 0)
-            && request.resource.data.get('boostCredits', 0) >= 0);
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['boostCredits'])
+                || (request.resource.data.boostCredits is int
+                    && request.resource.data.boostCredits >= 0
+                    && (!(resource.data.get('boostCredits', null) is int)
+                        || request.resource.data.boostCredits <= resource.data.boostCredits))))
+        || (isSignedIn()
+            && isNotBanned()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stats'])
+            && request.resource.data.stats is map
+            && request.resource.data.stats.diff(resource.data.get('stats', {})).affectedKeys().hasOnly(['rating', 'reviewCount']));
 
       allow delete: if isAdmin();
 
@@ -61,6 +69,21 @@ service cloud.firestore {
         allow read: if isSelf(uid) || isAdmin();
         allow create: if isSignedIn() && isNotBanned();
         allow update, delete: if isSelf(uid) || isAdmin();
+      }
+
+      // User saved delivery addresses
+      match /addresses/{addressId} {
+        allow read, write: if isSelf(uid) || isAdmin();
+      }
+
+      // Seller reviews subcollection
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && isNotBanned()
+          && request.resource.data.reviewerId == request.auth.uid;
+        allow delete: if isAdmin()
+          || (isSignedIn() && resource.data.reviewerId == request.auth.uid);
       }
     }
 
@@ -97,6 +120,9 @@ service cloud.firestore {
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0;
+        allow update: if isSignedIn()
+          && isNotBanned()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']);
         allow delete: if isAdmin()
           || (isSignedIn() && resource.data.userId == request.auth.uid);
       }
@@ -115,7 +141,7 @@ service cloud.firestore {
     // Chats & messages
     match /chats/{chatId} {
       allow read: if isSignedIn()
-        && (isAdmin() || request.auth.uid in resource.data.participants);
+        && (isAdmin() || request.auth.uid in resource.data.get('participants', []));
 
       allow create: if isSignedIn()
         && isNotBanned()
@@ -123,17 +149,23 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
         && isNotBanned()
-        && request.auth.uid in resource.data.participants;
+        && request.auth.uid in resource.data.get('participants', []);
 
       match /messages/{messageId} {
         allow read: if isSignedIn()
-          && (isAdmin() || request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+          && (isAdmin() || request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.get('participants', []));
 
         allow create: if isSignedIn()
           && isNotBanned()
           && request.resource.data.senderId == request.auth.uid
-          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.get('participants', []);
       }
+    }
+
+    // App-wide stats / aggregate rating
+    match /stats/{statId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isNotBanned();
     }
 
     // Transactions (payment requests & fulfillment)

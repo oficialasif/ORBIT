@@ -14,6 +14,38 @@
       },
       "oauth_client": [
         {
+          "client_id": "343138815478-jco81iol04i9gdtjs8tpprgp2bqpseq4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbit.orbit",
+            "certificate_hash": "be4da08f4b517ca273baa72679cf26f072b4a182"
+          }
+        },
+        {
+          "client_id": "343138815478-k9m1l8pe43i3bh64tp5o1tgdc6hk2b5v.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbit.orbit",
+            "certificate_hash": "4c4d0f979f413f0100c0e4c5ebd112b167118542"
+          }
+        },
+        {
+          "client_id": "343138815478-l1m5nr2qr97rj8mo5ocjefb0so4b7bku.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbit.orbit",
+            "certificate_hash": "99141823ced37d5d76e015c93791bb653969c663"
+          }
+        },
+        {
+          "client_id": "343138815478-mebod48u2uli2d4f4n5ga5fqkasutcki.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orbit.orbit",
+            "certificate_hash": "5e89fe703b5d455a27fb783d5904ba536964489d"
+          }
+        },
+        {
           "client_id": "343138815478-31h81b784de8332555thq13plj42uerj.apps.googleusercontent.com",
           "client_type": 3
         }

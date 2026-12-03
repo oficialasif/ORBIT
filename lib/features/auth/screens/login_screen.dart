@@ -6,7 +6,6 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/rate_limiter_service.dart';
 import '../../../../core/utils/app_error_handler.dart';
 import '../../../../core/utils/password_validator.dart';
-import '../../feed/screens/main_screen.dart';
 import '../repositories/auth_repository.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -108,11 +107,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
       }
 
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const MainScreen()),
-        );
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
       }
     } catch (e) {
       await _refreshLockoutStatus();
@@ -128,11 +124,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _showLoading(true);
     try {
       final cred = await ref.read(authRepositoryProvider).signInWithGoogle();
-      if (cred != null && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const MainScreen()),
-        );
+      if (cred != null && mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {

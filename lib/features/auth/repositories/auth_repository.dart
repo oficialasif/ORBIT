@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -9,12 +10,24 @@ import '../../../core/services/rate_limiter_service.dart';
 import '../../../core/utils/app_error_handler.dart';
 import '../../../core/utils/password_validator.dart';
 
+const String orbitWebClientId =
+    '343138815478-31h81b784de8332555thq13plj42uerj.apps.googleusercontent.com';
+
+/// Builds a platform-correct [GoogleSignIn] instance:
+/// Web requires `clientId`, whereas Android/iOS require `serverClientId`
+/// so Play Services / Credential Manager issues an ID token for Firebase Auth.
+GoogleSignIn buildGoogleSignIn({bool isWeb = kIsWeb}) {
+  return GoogleSignIn(
+    clientId: isWeb ? orbitWebClientId : null,
+    serverClientId: isWeb ? null : orbitWebClientId,
+    scopes: const ['email', 'profile'],
+  );
+}
+
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  // Web Client ID from google-services.json
-  const webClientId = '343138815478-31h81b784de8332555thq13plj42uerj.apps.googleusercontent.com';
   return AuthRepository(
     FirebaseAuth.instance,
-    GoogleSignIn(clientId: webClientId),
+    buildGoogleSignIn(),
     FirebaseFirestore.instance,
     ref.read(rateLimiterServiceProvider),
   );
@@ -115,8 +128,12 @@ class AuthRepository {
         email: normalizedEmail,
         password: password,
       );
-      await cred.user?.updateDisplayName(trimmedName);
-      await cred.user?.reload();
+      try {
+        await cred.user?.updateDisplayName(trimmedName);
+        await cred.user?.reload();
+      } catch (e) {
+        debugPrint('Profile displayName refresh skipped: $e');
+      }
       final refreshedUser = _firebaseAuth.currentUser ?? cred.user;
       await _syncUserToFirestore(refreshedUser, overrideDisplayName: trimmedName);
       await _rateLimiter.recordAttempt(RateLimitAction.register);
@@ -218,6 +235,14 @@ class AuthRepository {
       if (googleUser == null) return null; // User cancelled sign-in
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      if (googleAuth.idToken == null && googleAuth.accessToken == null) {
+        throw const AppException(
+          code: 'google-token-missing',
+          enMessage: 'Google sign-in did not return authentication tokens. Please try again.',
+          bnMessage: 'গুগল লগইন টোকেন পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+        );
+      }
+
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
         accessToken: googleAuth.accessToken,
@@ -227,11 +252,19 @@ class AuthRepository {
       await _syncUserToFirestore(cred.user);
       await _rateLimiter.reset(RateLimitAction.googleAuth);
       return cred;
+    } on PlatformException catch (e) {
+      if (e.code == 'sign_in_canceled' || e.code == 'canceled') {
+        return null;
+      }
+      await _rateLimiter.recordAttempt(RateLimitAction.googleAuth);
+      rethrow;
     } catch (e) {
       await _rateLimiter.recordAttempt(RateLimitAction.googleAuth);
       rethrow;
     }
   }
+
+  Future<void> ensureUserProfile(User user) => _syncUserToFirestore(user);
 
   Future<void> _syncUserToFirestore(User? user, {String? overrideDisplayName}) async {
     if (user == null) return;

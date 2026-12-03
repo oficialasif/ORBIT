@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Custom domain exception for user-facing validation, rate limits, or service failures.
 class AppException implements Exception {
@@ -45,6 +46,10 @@ class AppErrorHandler {
 
     if (error is FirebaseException) {
       return _mapFirebaseError(error.code, isBn);
+    }
+
+    if (error is PlatformException) {
+      return _mapPlatformError(error, isBn);
     }
 
     if (error is SocketException || error is HttpException) {
@@ -164,6 +169,30 @@ class AppErrorHandler {
             ? 'ডেটা লোড বা সংরক্ষণ করতে সমস্যা হয়েছে।'
             : 'Could not complete the request. Please try again.';
     }
+  }
+
+  static String _mapPlatformError(PlatformException error, bool isBn) {
+    final code = error.code.toLowerCase();
+    final msg = (error.message ?? '').toLowerCase();
+
+    if (code == 'sign_in_canceled' || code == 'canceled') {
+      return isBn
+          ? 'গুগল সাইন-ইন বাতিল করা হয়েছে।'
+          : 'Google sign-in was cancelled.';
+    }
+    if (code == 'network_error') {
+      return isBn
+          ? 'ইন্টারনেট সংযোগ নেই। অনুগ্রহ করে নেটওয়ার্ক পরীক্ষা করে আবার চেষ্টা করুন।'
+          : 'No internet connection. Please check your network and try again.';
+    }
+    if (code == 'sign_in_failed' || msg.contains('apiexception: 10')) {
+      return isBn
+          ? 'গুগল সাইন-ইন কনফিগারেশন বা Play Services-এ সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Google sign-in failed due to device/Play Services configuration. Please try again.';
+    }
+    return isBn
+        ? 'লগইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+        : 'Could not complete sign-in. Please try again.';
   }
 
   static void showError(BuildContext context, Object error) {

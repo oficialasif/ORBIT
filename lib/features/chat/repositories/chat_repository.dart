@@ -12,20 +12,35 @@ class ChatRepository {
   ChatRepository(this._firestore);
 
   // Send a message
-  Future<void> sendMessage(String chatId, ChatMessage message) async {
+  Future<void> sendMessage(
+    String chatId,
+    ChatMessage message, {
+    String? otherUserId,
+    String? productId,
+  }) async {
+    final chatRef = _firestore.collection('chats').doc(chatId);
+
+    // Ensure chat document exists with participants before creating message,
+    // because Firestore security rules check chat participants on message create.
+    if (otherUserId != null && otherUserId.isNotEmpty) {
+      final chatSnap = await chatRef.get();
+      if (!chatSnap.exists) {
+        await chatRef.set({
+          'participants': [message.senderId, otherUserId],
+          if (productId != null && productId.isNotEmpty) 'productId': productId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
     // Save message to subcollection 'messages' of the chat document
-    await _firestore
-        .collection('chats')
-        .doc(chatId)
-        .collection('messages')
-        .add(message.toMap());
+    await chatRef.collection('messages').add(message.toMap());
 
     // Update last message in chat document
-    await _firestore.collection('chats').doc(chatId).set({
+    await chatRef.update({
       'lastMessage': message.text,
       'updatedAt': FieldValue.serverTimestamp(),
-      // Add participants if needed, usually done on chat creation
-    }, SetOptions(merge: true));
+    });
   }
 
   // Get messages stream (bounded for scalability)

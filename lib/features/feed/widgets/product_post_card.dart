@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -305,8 +306,9 @@ class _ProductPostCardState extends State<ProductPostCard> {
             Consumer(
               builder: (context, ref, _) {
                 final user = ref.watch(userProvider).value;
-                final isLiked = post.isLikedBy(user?.uid);
-                
+                final currentUid = user?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+                final isLiked = post.isLikedBy(currentUid);
+
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   child: Row(
@@ -318,7 +320,7 @@ class _ProductPostCardState extends State<ProductPostCard> {
                         count: post.likes > 0 ? '${post.likes}' : null,
                         color: isLiked ? Colors.red : null,
                         onTap: () async {
-                           if (user == null) {
+                           if (currentUid == null) {
                              AppErrorHandler.showError(
                                context,
                                const AppException(
@@ -329,7 +331,7 @@ class _ProductPostCardState extends State<ProductPostCard> {
                              return;
                            }
                            try {
-                             await ref.read(productRepositoryProvider).toggleLike(post.id, user.uid);
+                             await ref.read(productRepositoryProvider).toggleLike(post.id, currentUid);
                            } catch (e) {
                              if (context.mounted) {
                                AppErrorHandler.showError(context, e);

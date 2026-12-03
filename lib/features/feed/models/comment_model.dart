@@ -10,6 +10,8 @@ class CommentModel {
 
   final String? parentId;
   final String? replyToUserName;
+  final int likes;
+  final List<String> likedBy;
 
   const CommentModel({
     required this.id,
@@ -20,9 +22,14 @@ class CommentModel {
     required this.timestamp,
     this.parentId,
     this.replyToUserName,
+    this.likes = 0,
+    this.likedBy = const [],
   });
 
+  bool isLikedBy(String? uid) => uid != null && likedBy.contains(uid);
+
   factory CommentModel.fromMap(Map<String, dynamic> map, String id) {
+    final likedList = List<String>.from(map['likedBy'] ?? []);
     return CommentModel(
       id: id,
       text: map['text'] ?? '',
@@ -32,6 +39,8 @@ class CommentModel {
       timestamp: (map['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       parentId: map['parentId'],
       replyToUserName: map['replyToUserName'],
+      likes: (map['likes'] as num?)?.toInt() ?? likedList.length,
+      likedBy: likedList,
     );
   }
 
@@ -44,6 +53,8 @@ class CommentModel {
       'timestamp': Timestamp.fromDate(timestamp),
       'parentId': parentId,
       'replyToUserName': replyToUserName,
+      'likes': likes,
+      'likedBy': likedBy,
     };
   }
 }

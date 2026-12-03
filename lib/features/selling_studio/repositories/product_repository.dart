@@ -186,14 +186,45 @@ class ProductRepository {
   }
 
   Future<void> addComment(String productId, CommentModel comment) async {
-    await _firestore
+    final productRef = _firestore.collection('products').doc(productId);
+    final commentRef = productRef.collection('comments').doc();
+
+    final batch = _firestore.batch();
+    batch.set(commentRef, comment.toMap());
+    batch.update(productRef, {
+      'comments': FieldValue.increment(1),
+    });
+    await batch.commit();
+  }
+
+  Future<void> toggleCommentLike(String productId, String commentId, String userId) async {
+    final commentRef = _firestore
         .collection('products')
         .doc(productId)
         .collection('comments')
-        .add(comment.toMap());
+        .doc(commentId);
 
-    await _firestore.collection('products').doc(productId).update({
-      'comments': FieldValue.increment(1),
+    await _firestore.runTransaction((tx) async {
+      final doc = await tx.get(commentRef);
+      if (!doc.exists) return;
+
+      final data = doc.data()!;
+      final likedBy = List<String>.from(data['likedBy'] ?? []);
+      final currentLikes = (data['likes'] as num?)?.toInt() ?? likedBy.length;
+
+      if (likedBy.contains(userId)) {
+        likedBy.remove(userId);
+        tx.update(commentRef, {
+          'likes': (currentLikes - 1).clamp(0, 100000000),
+          'likedBy': likedBy,
+        });
+      } else {
+        likedBy.add(userId);
+        tx.update(commentRef, {
+          'likes': currentLikes + 1,
+          'likedBy': likedBy,
+        });
+      }
     });
   }
 

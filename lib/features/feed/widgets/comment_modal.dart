@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:orbit/core/constants/app_colors.dart';
@@ -45,7 +46,8 @@ class _CommentModalState extends ConsumerState<CommentModal> {
 
   void _startReply(CommentModel comment) {
     setState(() {
-      _replyingToCommentId = comment.id;
+      // Keep thread nesting 1-level deep so replies to replies still render under the thread.
+      _replyingToCommentId = comment.parentId ?? comment.id;
       _replyingToUserName = comment.userName;
       _replyingToUserId = comment.userId;
     });
@@ -62,8 +64,27 @@ class _CommentModalState extends ConsumerState<CommentModal> {
   }
 
   Future<void> _postComment() async {
-    final user = ref.read(userProvider).value;
-    if (user == null) return;
+    final userModel = ref.read(userProvider).value;
+    final authUser = FirebaseAuth.instance.currentUser;
+    final uid = userModel?.uid ?? authUser?.uid;
+    if (uid == null) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          code: 'unauthenticated',
+          enMessage: 'Please log in to comment.',
+          bnMessage: 'মন্তব্য করতে অনুগ্রহ করে লগইন করুন।',
+        ),
+      );
+      return;
+    }
+
+    final displayName = (userModel?.displayName?.trim().isNotEmpty ?? false)
+        ? userModel!.displayName!
+        : ((authUser?.displayName?.trim().isNotEmpty ?? false)
+            ? authUser!.displayName!
+            : 'User');
+    final avatarUrl = userModel?.photoUrl ?? authUser?.photoURL ?? '';
 
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
@@ -73,9 +94,9 @@ class _CommentModalState extends ConsumerState<CommentModal> {
     final comment = CommentModel(
       id: '', // Firestore generates this
       text: text,
-      userId: user.uid,
-      userName: user.displayName ?? 'Unknown',
-      userAvatarUrl: user.photoUrl ?? '',
+      userId: uid,
+      userName: displayName,
+      userAvatarUrl: avatarUrl,
       timestamp: DateTime.now(),
       parentId: _replyingToCommentId,
       replyToUserName: _replyingToUserName,
@@ -83,58 +104,59 @@ class _CommentModalState extends ConsumerState<CommentModal> {
 
     _commentController.clear();
     _focusNode.unfocus();
-    
+
     // Reset reply state but keep local variables for notification logic
     final replyUserId = _replyingToUserId;
     if (isReply) {
-       _cancelReply();
+      _cancelReply();
     }
 
     try {
       await ref.read(productRepositoryProvider).addComment(widget.productId, comment);
-      
-      // --- Notification Logic ---
+
+      // Best-effort notifications (never fail the comment UX if notification fails)
       final notificationRepo = ref.read(notificationRepositoryProvider);
-      
-      // 1. Notify Post Owner (if not self and not replying to owner directly - to avoid double notif if logic overlaps)
-      if (widget.postOwnerId != user.uid) {
-         // If it's a top level comment OR a reply to someone else, confirm owner gets notified?
-         // Usually: 
-         // Top level -> Notify Owner
-         // Reply -> Notify Owner AND Parent Commenter (if different)
-         
-         // Using simplified logic: Always notify owner unless self.
-         await notificationRepo.sendNotification(
-           widget.postOwnerId,
-           NotificationModel(
-             id: const Uuid().v4(),
-             type: NotificationType.post,
-             title: 'New Comment',
-             body: '${user.displayName} commented on your post.',
-             createdAt: DateTime.now(),
-             isRead: false,
-             metadata: {'productId': widget.productId},
-           ),
-         );
+      if (widget.postOwnerId != uid) {
+        try {
+          await notificationRepo.sendNotification(
+            widget.postOwnerId,
+            NotificationModel(
+              id: const Uuid().v4(),
+              type: NotificationType.post,
+              title: 'New Comment',
+              body: '$displayName commented on your post.',
+              createdAt: DateTime.now(),
+              isRead: false,
+              metadata: {'productId': widget.productId},
+            ),
+          );
+        } catch (e) {
+          debugPrint('Comment owner notification skipped: $e');
+        }
       }
 
-      // 2. Notify Parent Commenter (if valid reply, not self, and not owner - owner already handled)
-      if (isReply && replyUserId != null && replyUserId != user.uid && replyUserId != widget.postOwnerId) {
-         await notificationRepo.sendNotification(
-           replyUserId,
-           NotificationModel(
-             id: const Uuid().v4(),
-             type: NotificationType.post,
-             title: 'New Reply',
-             body: '${user.displayName} replied to your comment.',
-             createdAt: DateTime.now(),
-             isRead: false,
-             metadata: {'productId': widget.productId},
-           ),
-         );
+      if (isReply &&
+          replyUserId != null &&
+          replyUserId != uid &&
+          replyUserId != widget.postOwnerId) {
+        try {
+          await notificationRepo.sendNotification(
+            replyUserId,
+            NotificationModel(
+              id: const Uuid().v4(),
+              type: NotificationType.post,
+              title: 'New Reply',
+              body: '$displayName replied to your comment.',
+              createdAt: DateTime.now(),
+              isRead: false,
+              metadata: {'productId': widget.productId},
+            ),
+          );
+        } catch (e) {
+          debugPrint('Reply notification skipped: $e');
+        }
       }
 
-      // Scroll to bottom
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
@@ -142,6 +164,32 @@ class _CommentModalState extends ConsumerState<CommentModal> {
           curve: Curves.easeOut,
         );
       }
+    } catch (e) {
+      _commentController.text = text;
+      if (mounted) {
+        AppErrorHandler.showError(context, e);
+      }
+    }
+  }
+
+  Future<void> _toggleCommentLike(CommentModel comment) async {
+    final uid = ref.read(userProvider).value?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      AppErrorHandler.showError(
+        context,
+        const AppException(
+          code: 'unauthenticated',
+          enMessage: 'Please log in to react to comments.',
+          bnMessage: 'রিঅ্যাক্ট করতে অনুগ্রহ করে লগইন করুন।',
+        ),
+      );
+      return;
+    }
+
+    try {
+      await ref
+          .read(productRepositoryProvider)
+          .toggleCommentLike(widget.productId, comment.id, uid);
     } catch (e) {
       if (mounted) {
         AppErrorHandler.showError(context, e);
@@ -334,6 +382,10 @@ class _CommentModalState extends ConsumerState<CommentModal> {
   }
 
   Widget _buildCommentItem(CommentModel comment, {required bool isReply}) {
+    final currentUid =
+        ref.watch(userProvider).value?.uid ?? FirebaseAuth.instance.currentUser?.uid;
+    final isLiked = comment.isLikedBy(currentUid);
+
     return Padding(
       padding: EdgeInsets.only(bottom: 12, left: isReply ? 48.0 : 0),
       child: Row(
@@ -362,7 +414,15 @@ class _CommentModalState extends ConsumerState<CommentModal> {
                         comment.userName,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
-                      
+                      if (isReply && (comment.replyToUserName?.isNotEmpty ?? false))
+                        Text(
+                          '@${comment.replyToUserName}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       Text(
                         comment.text,
                         style: const TextStyle(fontSize: 14, color: Colors.black87),
@@ -370,29 +430,51 @@ class _CommentModalState extends ConsumerState<CommentModal> {
                     ],
                   ),
                 ),
-                
+
                 // Meta Row (Time, Like, Reply)
                 Padding(
                   padding: const EdgeInsets.only(left: 12, top: 4),
                   child: Row(
                     children: [
-                       Text(
-                         _timeAgo(comment.timestamp),
-                         style: const TextStyle(fontSize: 12, color: Colors.grey),
-                       ),
-                       const SizedBox(width: 16),
-                       const Text(
-                         "Like",
-                         style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
-                       ),
-                       const SizedBox(width: 16),
-                       GestureDetector(
-                         onTap: () => _startReply(comment),
-                         child: const Text(
-                           "Reply",
-                           style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold),
-                         ),
-                       ),
+                      Text(
+                        _timeAgo(comment.timestamp),
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                      const SizedBox(width: 16),
+                      GestureDetector(
+                        onTap: () => _toggleCommentLike(comment),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isLiked ? Icons.favorite : Icons.favorite_border,
+                              size: 14,
+                              color: isLiked ? Colors.red : Colors.grey,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              comment.likes > 0 ? 'Like (${comment.likes})' : 'Like',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isLiked ? Colors.red : Colors.grey,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      GestureDetector(
+                        onTap: () => _startReply(comment),
+                        child: const Text(
+                          "Reply",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

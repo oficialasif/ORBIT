@@ -25,9 +25,16 @@ class AuthWrapper extends ConsumerWidget {
           return const LoginScreen();
         }
 
+        final firebaseUser = snapshot.data!;
         final userAsync = ref.watch(userProvider);
         return userAsync.when(
           data: (userModel) {
+            if (userModel == null) {
+              // Backfill Firestore user document if a persisted Firebase Auth session lacks one.
+              Future.microtask(
+                () => ref.read(authRepositoryProvider).ensureUserProfile(firebaseUser),
+              );
+            }
             if (userModel != null && userModel.isBanned) {
               return _BannedAccountScreen(
                 onSignOut: () => ref.read(authRepositoryProvider).signOut(),

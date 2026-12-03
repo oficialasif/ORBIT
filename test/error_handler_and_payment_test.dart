@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/localization/locale_provider.dart';
 import 'package:orbit/core/utils/app_error_handler.dart';
+import 'package:orbit/features/feed/models/comment_model.dart';
 import 'package:orbit/features/management/models/transaction_model.dart';
 import 'package:orbit/features/management/repositories/payment_repository.dart';
 
@@ -42,6 +44,20 @@ void main() {
       expect(
         AppErrorHandler.getMessage(Exception('secret internal stack')),
         'Something went wrong. Please try again in a moment.',
+      );
+      expect(
+        AppErrorHandler.getMessage(
+          PlatformException(code: 'sign_in_failed', message: 'ApiException: 10'),
+        ),
+        contains('Google sign-in failed'),
+      );
+      expect(
+        AppErrorHandler.getMessage(PlatformException(code: 'sign_in_canceled')),
+        'Google sign-in was cancelled.',
+      );
+      expect(
+        AppErrorHandler.getMessage(PlatformException(code: 'network_error')),
+        contains('No internet connection'),
       );
     });
 
@@ -105,6 +121,31 @@ void main() {
       expect(boost.isPremium, isFalse);
       expect(premium.isPremium, isTrue);
       expect(premium.isBoost, isFalse);
+    });
+  });
+
+  group('CommentModel - Replies & Reactions', () {
+    test('serializes and checks likes and reply metadata', () {
+      final comment = CommentModel.fromMap({
+        'text': 'Is this negotiable?',
+        'userId': 'u1',
+        'userName': 'Arif',
+        'userAvatarUrl': '',
+        'parentId': 'c0',
+        'replyToUserName': 'Seller',
+        'likedBy': ['u2', 'u3'],
+      }, 'c1');
+
+      expect(comment.likes, 2);
+      expect(comment.isLikedBy('u2'), isTrue);
+      expect(comment.isLikedBy('u99'), isFalse);
+      expect(comment.parentId, 'c0');
+      expect(comment.replyToUserName, 'Seller');
+
+      final serialized = comment.toMap();
+      expect(serialized['likes'], 2);
+      expect(serialized['likedBy'], ['u2', 'u3']);
+      expect(serialized['parentId'], 'c0');
     });
   });
 }

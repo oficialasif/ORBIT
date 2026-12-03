@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/services/rate_limiter_service.dart';
 import 'package:orbit/core/utils/app_error_handler.dart';
 import 'package:orbit/core/utils/password_validator.dart';
+import 'package:orbit/features/auth/repositories/auth_repository.dart';
 
 void main() {
   group('AuthInputValidator - Password Limit & Combination', () {
@@ -144,6 +145,18 @@ void main() {
           predicate<AppException>((e) => e.code == 'rate-limited'),
         ),
       );
+    });
+  });
+
+  group('GoogleSignIn Platform Configuration', () {
+    test('uses serverClientId on mobile and clientId on web', () {
+      final mobileSignIn = buildGoogleSignIn(isWeb: false);
+      expect(mobileSignIn.clientId, isNull);
+      expect(mobileSignIn.serverClientId, orbitWebClientId);
+
+      final webSignIn = buildGoogleSignIn(isWeb: true);
+      expect(webSignIn.clientId, orbitWebClientId);
+      expect(webSignIn.serverClientId, isNull);
     });
   });
 }
